@@ -1,0 +1,21 @@
+[package]
+name = "edifier-app"
+description = "Desktop window for the speaker, a client of edifierd."
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "edifier"
+path = "src/main.rs"
+
+[dependencies]
+edifier-core.workspace = true
+async-channel.workspace = true
+gpui-kit.workspace = true
+
+[lints]
+workspace = true

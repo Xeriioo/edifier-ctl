@@ -1,0 +1,6 @@
+# Reverse-engineering material: proprietary APK, decompiled sources, decrypted catalogue.
+# Never commit or publish it.
+re/
+/target
+*.png
+!docs/screenshot.png

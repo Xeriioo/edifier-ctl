@@ -1,0 +1,18 @@
+[package]
+name = "edifier-core"
+description = "Speaker state, change planning and the edifierd IPC protocol shared by the daemon, CLI and GUI."
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+edifier-proto.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

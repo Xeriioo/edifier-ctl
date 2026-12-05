@@ -1,0 +1,43 @@
+# Project tasks: `mise tasks` lists them, `mise run <task>` runs one.
+# Rust comes from rust-toolchain.toml (rustup), not from mise.
+
+[tasks.fmt]
+description = "Format the workspace"
+run = "cargo fmt --all"
+
+[tasks.check]
+description = "Formatting, strict clippy, tests: run before every commit"
+run = [
+  "cargo fmt --all --check",
+  "cargo clippy --workspace --all-targets --locked -- -D warnings",
+  "cargo test --workspace --locked",
+]
+
+[tasks.test]
+description = "Workspace tests (extra arguments go to cargo test)"
+run = "cargo test --workspace"
+
+[tasks.build]
+description = "Release build of the daemon, CLI and GUI"
+run = "cargo build --release --locked -p edifierd -p edifctl -p edifier-app"
+
+[tasks.install]
+description = "Release build, install in ~/.local/bin, enable and restart the edifierd user service"
+run = "script/install.sh"
+
+[tasks.uninstall]
+description = "Remove binaries, service and desktop entry"
+run = "script/uninstall.sh"
+
+[tasks.daemon]
+description = "Run edifierd in the foreground with frame-level logs (stop the service first)"
+run = "RUST_LOG=edifierd=debug cargo run -p edifierd"
+
+[tasks.app]
+description = "Run the GUI (debug build)"
+run = "cargo run -p edifier-app"
+
+[tasks.logs]
+description = "Follow the edifierd service logs"
+run = "journalctl --user -u edifierd -f"
+

@@ -1,0 +1,18 @@
+[package]
+name = "edifctl"
+description = "Command-line control of the speaker through edifierd, for scripts and key bindings."
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+edifier-core.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,11 @@
+[Unit]
+Description=Edifier speaker BLE link (edifierd)
+Documentation=file://%h/Projects/dev/edifier-ctl/README.md
+
+[Service]
+ExecStart=%h/.local/bin/edifierd
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

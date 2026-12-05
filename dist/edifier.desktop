@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Edifier
+Comment=Volume, entrée et égaliseur de l'enceinte Edifier
+Exec=edifier
+Icon=audio-speakers
+Terminal=false
+Categories=AudioVideo;Audio;Settings;
+StartupWMClass=edifier
