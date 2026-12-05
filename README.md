@@ -1,5 +1,7 @@
 # edifier-ctl
 
+[![CI](https://github.com/Xeriioo/edifier-ctl/actions/workflows/ci.yml/badge.svg)](https://github.com/Xeriioo/edifier-ctl/actions/workflows/ci.yml)
+
 Control an **Edifier M90** from Linux over Bluetooth LE, without the ConneX phone app.
 
 <img src="docs/screenshot.png" width="360" alt="The edifier window: volume, source, preset, equaliser">
@@ -20,14 +22,27 @@ The protocol is documented in [`docs/PROTOCOL-M90.md`](docs/PROTOCOL-M90.md).
 
 ## Install
 
-Needs Linux with BlueZ and a Rust toolchain (pinned in `rust-toolchain.toml`).
+Needs Linux with BlueZ.
+
+**From a release** (x86_64, glibc 2.39 or newer: Arch, Fedora 40+, Ubuntu 24.04+, Debian 13+):
+download the archive from [Releases](https://github.com/Xeriioo/edifier-ctl/releases), then
+
+```sh
+tar xzf edifier-ctl-*-x86_64-linux.tar.gz
+./edifier-ctl-*-x86_64-linux/script/install.sh
+```
+
+Archives are built by GitHub Actions and come with a build provenance attestation:
+`gh attestation verify edifier-ctl-*.tar.gz --repo Xeriioo/edifier-ctl`.
+
+**From source**, with a Rust toolchain (the version is pinned in `rust-toolchain.toml`):
 
 ```sh
 ./script/install.sh
 ```
 
-This builds in release mode, installs `edifierd`, `edifctl` and `edifier` to `~/.local/bin`,
-and enables the `edifierd` user service. `./script/uninstall.sh` removes everything.
+Either way, `edifierd`, `edifctl` and `edifier` go to `~/.local/bin` and the `edifierd` user
+service is enabled. `./script/uninstall.sh` removes everything.
 
 ## CLI
 

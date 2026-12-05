@@ -41,3 +41,11 @@ run = "cargo run -p edifier-app"
 description = "Follow the edifierd service logs"
 run = "journalctl --user -u edifierd -f"
 
+
+[tasks.deny]
+description = "Dependency advisories, licenses and sources, as in CI (needs cargo-deny)"
+run = "cargo deny --all-features check"
+
+[tasks.package]
+description = "Release archive in target/package, as built by the release workflow"
+run = "script/package.sh"
