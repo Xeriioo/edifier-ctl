@@ -5,4 +5,4 @@ rm -f "$HOME/.local/bin/"{edifierd,edifctl,edifier} \
   "$HOME/.config/systemd/user/edifierd.service" \
   "$HOME/.local/share/applications/edifier.desktop"
 systemctl --user daemon-reload
-echo "désinstallé"
+echo "uninstalled"

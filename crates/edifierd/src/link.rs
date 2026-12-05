@@ -7,8 +7,10 @@ use std::time::Duration;
 
 use anyhow::{Context as _, Result, anyhow, bail};
 use bluer::{Adapter, DeviceEvent, DeviceProperty};
-use edifier_core::proto::{Command, Frame, FrameDecoder, Header, Reply};
-use edifier_core::{Change, Link, Snapshot};
+use edifier_core::i18n::tr;
+use edifier_core::proto::model::PairedStatus;
+use edifier_core::proto::{AppCode, Command, Frame, FrameDecoder, Header, Reply};
+use edifier_core::{Change, Link, Snapshot, text, trf};
 use futures_util::StreamExt as _;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::{Instant, sleep, timeout_at};
@@ -23,6 +25,8 @@ const SETTER_TIMEOUT: Duration = Duration::from_millis(600);
 /// Safety-net poll. The speaker pushes its changes, this only detects a dead link.
 const POLL_EVERY: Duration = Duration::from_secs(30);
 const RETRY_AFTER: Duration = Duration::from_secs(3);
+/// Connecting a paired phone took about 2.5 s on hardware; its final status comes after `Pending`.
+const PAIRED_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Work submitted by a client. `change: None` re-reads the whole state.
 #[derive(Debug)]
@@ -59,9 +63,9 @@ pub async fn run(state: State, mut jobs: mpsc::Receiver<Job>) {
             warn!("{e:#}");
         }
         let reason = match state.borrow().link {
-            Link::NoAdapter => "pas d'adaptateur Bluetooth",
-            Link::AdapterOff => "le Bluetooth du PC est désactivé",
-            _ => "enceinte non connectée",
+            Link::NoAdapter => tr("pas d'adaptateur Bluetooth", "no Bluetooth adapter"),
+            Link::AdapterOff => tr("le Bluetooth du PC est désactivé", "Bluetooth is off on this PC"),
+            _ => tr("enceinte non connectée", "speaker not connected"),
         };
         rejecting(sleep(RETRY_AFTER), &mut jobs, reason).await;
     }
@@ -91,12 +95,17 @@ async fn cycle(state: &State, jobs: &mut mpsc::Receiver<Job>) -> Result<()> {
 
     set_link(state, Link::Searching, None);
     info!("searching for the speaker");
-    let found = rejecting(ble::find(&adapter), jobs, "enceinte introuvable (en veille ?)").await?;
+    let found = rejecting(
+        ble::find(&adapter),
+        jobs,
+        tr("enceinte introuvable (en veille ?)", "speaker not found (in standby?)"),
+    )
+    .await?;
     let address = found.device.address().to_string();
     set_link(state, Link::Connecting, Some(address.clone()));
     info!(%address, xor = found.xor_key.is_some(), "speaker found, connecting");
 
-    let channel = match rejecting(ble::open(&found.device), jobs, "connexion en cours").await {
+    let channel = match rejecting(ble::open(&found.device), jobs, tr("connexion en cours", "connecting")).await {
         Ok(c) => c,
         Err(e) => {
             let _ = found.device.disconnect().await;
@@ -106,7 +115,7 @@ async fn cycle(state: &State, jobs: &mut mpsc::Receiver<Job>) -> Result<()> {
     let mut events = found.device.events().await?;
     let mut session = Session { channel, decoder: FrameDecoder::new(found.xor_key), xor: found.xor_key, state };
     let result = async {
-        rejecting(session.sync(), jobs, "lecture de l'état en cours").await?;
+        rejecting(session.sync(), jobs, tr("lecture de l'état en cours", "reading the speaker's state")).await?;
         set_link(state, Link::Connected, Some(address.clone()));
         info!(%address, "connected");
         session.serve(jobs, &mut events).await
@@ -166,7 +175,11 @@ impl Session<'_> {
         if !command.expects_reply() {
             return Ok(None);
         }
-        let deadline = Instant::now() + wait;
+        self.wait_for(key, Instant::now() + wait, command).await
+    }
+
+    /// Waits for the next frame with `key`, absorbing everything else meanwhile.
+    async fn wait_for(&mut self, key: (AppCode, u8), deadline: Instant, command: &Command) -> Result<Option<Frame>> {
         loop {
             match timeout_at(deadline, self.next_frame()).await {
                 Err(_) => {
@@ -181,6 +194,25 @@ impl Session<'_> {
                     }
                 }
             }
+        }
+    }
+
+    /// Sends a connect or disconnect request and waits for its final status.
+    async fn paired_request(&mut self, command: &Command) -> Result<(), String> {
+        let deadline = Instant::now() + PAIRED_TIMEOUT;
+        let mut reply = self.transact(command, PAIRED_TIMEOUT).await.map_err(|e| format!("{e:#}"))?;
+        loop {
+            let status = match reply.as_ref().map(Reply::parse) {
+                Some(Ok(Reply::PairedDeviceResult { status, .. })) => status,
+                Some(Ok(other)) => return Err(trf!("réponse inattendue : {other:?}", "unexpected reply: {other:?}")),
+                Some(Err(e)) => return Err(e.to_string()),
+                None => return Err(tr("l'enceinte n'a pas répondu", "the speaker did not answer").into()),
+            };
+            if status != PairedStatus::Pending {
+                return text::paired_failure(status).map_or(Ok(()), Err);
+            }
+            let key = command.to_frame().map_err(|e| e.to_string())?.key();
+            reply = self.wait_for(key, deadline, command).await.map_err(|e| format!("{e:#}"))?;
         }
     }
 
@@ -205,7 +237,11 @@ impl Session<'_> {
         let commands = change.plan(&now).map_err(|e| e.to_string())?;
         let mut read_backs: Vec<Command> = Vec::new();
         for command in &commands {
-            self.transact(command, SETTER_TIMEOUT).await.map_err(|e| format!("{e:#}"))?;
+            if matches!(command, Command::ConnectPaired(_) | Command::DisconnectPaired(_)) {
+                self.paired_request(command).await?;
+            } else {
+                self.transact(command, SETTER_TIMEOUT).await.map_err(|e| format!("{e:#}"))?;
+            }
             if let Some(rb) = command.read_back()
                 && !read_backs.contains(&rb)
             {
@@ -214,7 +250,9 @@ impl Session<'_> {
         }
         for rb in &read_backs {
             if self.transact(rb, QUERY_TIMEOUT).await.map_err(|e| format!("{e:#}"))?.is_none() {
-                return Err("l'enceinte n'a pas confirmé le changement".into());
+                return Err(
+                    tr("l'enceinte n'a pas confirmé le changement", "the speaker did not confirm the change").into()
+                );
             }
         }
         Ok(())

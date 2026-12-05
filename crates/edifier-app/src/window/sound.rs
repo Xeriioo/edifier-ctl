@@ -1,5 +1,6 @@
-//! The "Son" tab: preset, equaliser, Sub Out.
+//! The tr("Son", "Sound") tab: preset, equaliser, Sub Out.
 
+use edifier_core::i18n::{Lang, lang, tr};
 use edifier_core::proto::caps::Capabilities;
 use edifier_core::proto::model::{EQ_BANDS_HZ, EqGain, Preset, SubOut};
 use edifier_core::{Change, text};
@@ -21,7 +22,7 @@ impl SpeakerWindow {
         let enabled = self.connected();
         let preset = s.preset;
         let sub_out = s.sub_out;
-        let presets = v_flex().gap_2().child(label("Préréglage", cx)).child(
+        let presets = v_flex().gap_2().child(label(tr("Préréglage", "Preset"), cx)).child(
             ButtonGroup::new("preset")
                 .outline()
                 .small()
@@ -46,7 +47,12 @@ impl SpeakerWindow {
             let control = segmented("sub", &levels, sub_out, enabled, cx, |l| Change::SubOut(*l));
             page = page.child(group(
                 None,
-                vec![row("Caisson de basses", Some("Niveau envoyé sur la sortie SUB OUT"), control, cx)],
+                vec![row(
+                    tr("Caisson de basses", "Subwoofer"),
+                    Some(tr("Niveau envoyé sur la sortie SUB OUT", "Level sent to the SUB OUT jack")),
+                    control,
+                    cx,
+                )],
                 cx,
             ));
         }
@@ -67,7 +73,11 @@ impl SpeakerWindow {
         let (line, axis) = if custom { (theme.primary, theme.border) } else { (theme.muted_foreground, theme.border) };
         let fill = line.opacity(0.18);
         let flat = values.iter().all(|v| v.abs() < f32::EPSILON);
-        let status = if custom { "Actif" } else { "Inactif : modifier une bande passe en Custom" };
+        let status = if custom {
+            tr("Actif", "Active")
+        } else {
+            tr("Inactif : modifier une bande passe en Custom", "Inactive: changing a band switches to Custom")
+        };
 
         let faders = h_flex().justify_between().children(EQ_BANDS_HZ.iter().zip(&self.eq).zip(values).map(
             |((hz, slider), value)| {
@@ -93,7 +103,7 @@ impl SpeakerWindow {
                     .gap_2()
                     .child(
                         v_flex()
-                            .child(div().text_sm().font_medium().child("Égaliseur"))
+                            .child(div().text_sm().font_medium().child(tr("Égaliseur", "Equaliser")))
                             .child(div().text_xs().text_color(theme.muted_foreground).child(status)),
                     )
                     .child(
@@ -101,7 +111,7 @@ impl SpeakerWindow {
                             .ghost()
                             .xsmall()
                             .icon(IconName::RefreshCcw)
-                            .label("Remettre à zéro")
+                            .label(tr("Remettre à zéro", "Reset"))
                             .disabled(!enabled || flat)
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.eq_touched = None;
@@ -122,7 +132,13 @@ impl SpeakerWindow {
 }
 
 fn format_db(db: f32) -> SharedString {
-    if db.abs() < 0.25 { "0".into() } else { format!("{db:+.1}").replace('.', ",").into() }
+    if db.abs() < 0.25 {
+        "0".into()
+    } else {
+        let text = format!("{db:+.1}");
+        // French writes the decimal separator as a comma.
+        if lang() == Lang::French { text.replace('.', ",").into() } else { text.into() }
+    }
 }
 
 fn band_label(hz: u16) -> SharedString {

@@ -10,7 +10,7 @@ use crate::command::op;
 use crate::frame::{AppCode, Frame, Header};
 use crate::model::{
     CUSTOM_EQ_FORMAT, CustomEq, Decoding, EQ_BANDS_HZ, EqGain, EqLabel, Firmware, INPUT_GROUP, Input, Mac, MasterSide,
-    POWER_ON_VOLUME_GROUP, PairedDevice, PairingRecord, PowerOnVolume, Preset, SubOut,
+    POWER_ON_VOLUME_GROUP, PairedDevice, PairedStatus, PairingRecord, PowerOnVolume, Preset, SubOut,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -29,7 +29,7 @@ pub enum Reply {
     /// Result of connect/disconnect by MAC: the speaker echoes the address when it can.
     PairedDeviceResult {
         mac: Option<Mac>,
-        status: u8,
+        status: PairedStatus,
     },
     PowerSave(bool),
     PowerOnVolume(PowerOnVolume),
@@ -147,15 +147,19 @@ impl Reply {
             }
             PAIRING_RECORD_QUERY => Self::PairingRecord(parse_pairing_record(p)?),
             PAIRED_CONNECT | PAIRED_DISCONNECT => match p.len() {
-                7 => Self::PairedDeviceResult { mac: Some(Mac(p[..6].try_into().unwrap_or_default())), status: p[6] },
-                1 => Self::PairedDeviceResult { mac: None, status: p[0] },
+                7 => Self::PairedDeviceResult {
+                    mac: Some(Mac(p[..6].try_into().unwrap_or_default())),
+                    status: PairedStatus::from_byte(p[6]),
+                },
+                1 => Self::PairedDeviceResult { mac: None, status: PairedStatus::from_byte(p[0]) },
                 got => return Err(ReplyError::BadLength { what: "paired device result", expected: "1 or 7", got }),
             },
             POWER_SAVE_QUERY => {
                 let [b] = *exact::<1>("power save", "1", p)?;
                 Self::PowerSave(flag("power save", b)?)
             }
-            POWER_ON_VOLUME_QUERY => {
+            // The M90 answers the setter with an echo of `<group> <mode>`, not a one-byte ack.
+            POWER_ON_VOLUME_QUERY | POWER_ON_VOLUME_SET if p.len() == 2 => {
                 let [group, mode] = *exact::<2>("power-on volume", "2", p)?;
                 if group != POWER_ON_VOLUME_GROUP {
                     return Err(ReplyError::UnknownValue { what: "power-on volume group", value: group });
@@ -301,6 +305,25 @@ mod tests {
         };
         assert!(eq.gains.iter().all(|g| *g == EqGain::FLAT));
         assert_eq!(eq.label, None);
+    }
+
+    #[test]
+    fn power_on_volume_setter_echoes_the_value() {
+        // Hardware 2026-12-05: `aa ec 1c 00 02 00 01` is answered with this echo.
+        assert_eq!(parse_hex("bb ec 1c 00 02 00 01 c6"), Reply::PowerOnVolume(PowerOnVolume::Restore));
+        assert_eq!(parse_hex("bb ec 1c 00 02 00 00 c5"), Reply::PowerOnVolume(PowerOnVolume::Range));
+    }
+
+    #[test]
+    fn paired_device_results_from_hardware() {
+        let status = |hex| match parse_hex(hex) {
+            Reply::PairedDeviceResult { mac: None, status } => status,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(status("bb ec ae 00 01 02 58"), PairedStatus::Pending);
+        assert_eq!(status("bb ec ae 00 01 01 57"), PairedStatus::Done);
+        assert_eq!(status("bb ec ae 00 01 04 5a"), PairedStatus::MultipointOff);
+        assert_eq!(status("bb ec af 00 01 01 58"), PairedStatus::Done);
     }
 
     #[test]

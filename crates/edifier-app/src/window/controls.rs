@@ -1,5 +1,6 @@
 //! Volume, the primary task, and the source right under it.
 
+use edifier_core::i18n::tr;
 use edifier_core::proto::model::{Input, Volume};
 use edifier_core::{Change, text};
 use gpui_kit::assets::IconName;
@@ -41,8 +42,8 @@ impl SpeakerWindow {
                     .child(
                         h_flex()
                             .gap_1()
-                            .child(step("volume-down", IconName::Minus, "Baisser le volume", -1))
-                            .child(step("volume-up", IconName::Plus, "Monter le volume", 1)),
+                            .child(step("volume-down", IconName::Minus, tr("Baisser le volume", "Volume down"), -1))
+                            .child(step("volume-up", IconName::Plus, tr("Monter le volume", "Volume up"), 1)),
                     ),
             )
             .child(

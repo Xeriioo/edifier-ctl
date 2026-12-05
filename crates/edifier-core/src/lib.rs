@@ -7,6 +7,7 @@
 //! goes through it.
 
 pub mod change;
+pub mod i18n;
 pub mod ipc;
 pub mod state;
 pub mod text;

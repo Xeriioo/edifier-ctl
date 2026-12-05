@@ -1,7 +1,9 @@
-//! The "Appareil" tab: power, connection, advanced actions and the about line.
+//! The tr("Appareil", "Device") tab: power, connection, advanced actions and the about line.
 
+use edifier_core::i18n::tr;
 use edifier_core::proto::caps::Capabilities;
 use edifier_core::proto::model::{MasterSide, PowerOnVolume};
+use edifier_core::trf;
 use edifier_core::{AutoOff, Change};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonGroup};
@@ -13,8 +15,9 @@ use super::{SpeakerWindow, segmented};
 use crate::widgets::{group, row, row_owned};
 
 /// Timed power-off choices, in minutes.
-const AUTO_OFF_CHOICES: [(Option<u16>, &str); 4] =
-    [(None, "Désactivé"), (Some(30), "30 min"), (Some(60), "1 h"), (Some(120), "2 h")];
+fn auto_off_choices() -> [(Option<u16>, &'static str); 4] {
+    [(None, tr("Désactivé", "Off")), (Some(30), "30 min"), (Some(60), "1 h"), (Some(120), "2 h")]
+}
 
 impl SpeakerWindow {
     pub(super) fn render_device(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -33,32 +36,43 @@ impl SpeakerWindow {
         if self.has(Capabilities::power_saving) {
             power.push(self.switch_row(
                 "power-save",
-                "Économie d'énergie",
-                "Veille automatique quand aucun son n'arrive",
+                tr("Économie d'énergie", "Power saving"),
+                tr("Veille automatique quand aucun son n'arrive", "Standby when no sound comes in"),
                 s.power_save,
                 Change::PowerSave,
                 cx,
             ));
         }
         if self.has(Capabilities::power_on_volume_memory) {
-            let modes = [(PowerOnVolume::Range, "Limité"), (PowerOnVolume::Restore, "Dernier")];
+            let modes =
+                [(PowerOnVolume::Range, tr("Limité", "Capped")), (PowerOnVolume::Restore, tr("Dernier", "Last"))];
             let control =
                 segmented("power-on-volume", &modes, s.power_on_volume, enabled, cx, |m| Change::PowerOnVolume(*m));
-            power.push(row("Volume à l'allumage", Some("Niveau sûr, ou dernier volume utilisé"), control, cx));
+            power.push(row(
+                tr("Volume à l'allumage", "Power-on volume"),
+                Some(tr("Niveau sûr, ou dernier volume utilisé", "A safe level, or the last volume used")),
+                control,
+                cx,
+            ));
         }
         if self.has(Capabilities::timed_power_off) {
             let (current, description) = match s.auto_off {
-                Some(AutoOff::Disabled) => (Some(None), "Éteint l'enceinte après un délai".to_owned()),
+                Some(AutoOff::Disabled) => (
+                    Some(None),
+                    tr("Éteint l'enceinte après un délai", "Powers the speaker off after a delay").to_owned(),
+                ),
                 Some(AutoOff::In(m)) => {
-                    let exact = AUTO_OFF_CHOICES.iter().find(|(c, _)| *c == Some(m)).map(|(c, _)| *c);
-                    (exact, format!("Extinction dans {m} min"))
+                    let exact = auto_off_choices().iter().find(|(c, _)| *c == Some(m)).map(|(c, _)| *c);
+                    (exact, trf!("Extinction dans {m} min", "Powering off in {m} min"))
                 }
-                None => (None, "Éteint l'enceinte après un délai".to_owned()),
+                None => {
+                    (None, tr("Éteint l'enceinte après un délai", "Powers the speaker off after a delay").to_owned())
+                }
             };
-            let control = segmented("auto-off", &AUTO_OFF_CHOICES, current, enabled, cx, |m| Change::AutoOff(*m));
-            power.push(row_owned("Arrêt programmé", description, control, cx));
+            let control = segmented("auto-off", &auto_off_choices(), current, enabled, cx, |m| Change::AutoOff(*m));
+            power.push(row_owned(tr("Arrêt programmé", "Timed power-off"), description, control, cx));
         }
-        (!power.is_empty()).then(|| group(Some("Alimentation"), power, cx))
+        (!power.is_empty()).then(|| group(Some(tr("Alimentation", "Power")), power, cx))
     }
 
     pub(super) fn render_connection(&self, cx: &mut Context<Self>) -> Option<Div> {
@@ -67,8 +81,8 @@ impl SpeakerWindow {
         if self.has(Capabilities::multipoint) {
             connection.push(self.switch_row(
                 "multipoint",
-                "Multipoint",
-                "Deux sources Bluetooth connectées à la fois",
+                tr("Multipoint", "Multipoint"),
+                tr("Deux sources Bluetooth connectées à la fois", "Two Bluetooth sources connected at once"),
                 s.multipoint,
                 Change::Multipoint,
                 cx,
@@ -76,9 +90,13 @@ impl SpeakerWindow {
         }
         if let Some(record) = &s.pairing {
             let names: Vec<_> = record.devices.iter().map(|d| d.name.clone()).collect();
-            let summary = if names.is_empty() { "Aucun appareil mémorisé".to_owned() } else { names.join(", ") };
+            let summary = if names.is_empty() {
+                tr("Aucun appareil mémorisé", "No paired device").to_owned()
+            } else {
+                names.join(", ")
+            };
             connection.push(row_owned(
-                "Appareils mémorisés",
+                tr("Appareils mémorisés", "Paired devices"),
                 summary,
                 div().text_sm().text_color(cx.theme().muted_foreground).child(format!(
                     "{} / {}",
@@ -91,14 +109,14 @@ impl SpeakerWindow {
         if s.prompt_tone.is_some() || self.has(|c| c.prompt_tone_switch() || c.prompt_tone_settings()) {
             connection.push(self.switch_row(
                 "prompt-tone",
-                "Bips",
-                "Sons de connexion et de changement d'entrée",
+                tr("Bips", "Prompt tones"),
+                tr("Sons de connexion et de changement d'entrée", "Sounds on connection and input change"),
                 s.prompt_tone,
                 Change::PromptTone,
                 cx,
             ));
         }
-        (!connection.is_empty()).then(|| group(Some("Connexion et sons"), connection, cx))
+        (!connection.is_empty()).then(|| group(Some(tr("Connexion et sons", "Connection and sounds")), connection, cx))
     }
 
     pub(super) fn render_advanced(&self, cx: &mut Context<Self>) -> Option<Div> {
@@ -111,44 +129,67 @@ impl SpeakerWindow {
                 .outline()
                 .small()
                 .disabled(!enabled || master.is_none())
-                .child(Button::new("master-left").label("Gauche").selected(master == Some(MasterSide::Left)))
-                .child(Button::new("master-right").label("Droite").selected(master == Some(MasterSide::Right)))
+                .child(
+                    Button::new("master-left").label(tr("Gauche", "Left")).selected(master == Some(MasterSide::Left)),
+                )
+                .child(
+                    Button::new("master-right")
+                        .label(tr("Droite", "Right"))
+                        .selected(master == Some(MasterSide::Right)),
+                )
                 .on_click(cx.listener(move |_, selected: &Vec<usize>, window, cx| {
                     let side = if selected.first() == Some(&0) { MasterSide::Left } else { MasterSide::Right };
                     if Some(side) != master {
                         Self::confirm(
-                            "Changer le côté de l'enceinte active ?",
-                            "Les canaux gauche et droit s'inversent. À faire seulement si l'enceinte active \
-                             (celle qui a les branchements) est placée de l'autre côté.",
-                            "Changer",
+                            tr("Changer le côté de l'enceinte active ?", "Move the active speaker to the other side?"),
+                            tr(
+                                "Les canaux gauche et droit s'inversent. À faire seulement si l'enceinte active \
+                                 (celle qui a les branchements) est placée de l'autre côté.",
+                                "Left and right channels swap. Only do this if the active speaker (the one \
+                                 with the inputs) stands on the other side.",
+                            ),
+                            tr("Changer", "Switch"),
                             Change::Channel(side),
                             window,
                             cx,
                         );
                     }
                 }));
-            advanced.push(row("Enceinte active", Some("Côté où est placée celle qui a les branchements"), control, cx));
+            advanced.push(row(
+                tr("Enceinte active", "Active speaker"),
+                Some(tr("Côté où est placée celle qui a les branchements", "Side of the speaker with the inputs")),
+                control,
+                cx,
+            ));
         }
         if self.has(Capabilities::power_off) {
             let control = Button::new("power-off")
                 .outline()
                 .small()
                 .icon(IconName::PowerOff)
-                .label("Éteindre")
+                .label(tr("Éteindre", "Power off"))
                 .disabled(!enabled)
                 .on_click(cx.listener(|_, _, window, cx| {
                     Self::confirm(
-                        "Éteindre l'enceinte ?",
-                        "Elle ne pourra être rallumée qu'à la télécommande ou au bouton.",
-                        "Éteindre",
+                        tr("Éteindre l'enceinte ?", "Power off the speaker?"),
+                        tr(
+                            "Elle ne pourra être rallumée qu'à la télécommande ou au bouton.",
+                            "It can then only be powered on with the remote or its button.",
+                        ),
+                        tr("Éteindre", "Power off"),
                         Change::PowerOff,
                         window,
                         cx,
                     );
                 }));
-            advanced.push(row("Extinction", Some("Coupe l'enceinte et sa connexion"), control, cx));
+            advanced.push(row(
+                tr("Extinction", "Power off"),
+                Some(tr("Coupe l'enceinte et sa connexion", "Turns the speaker and its connection off")),
+                control,
+                cx,
+            ));
         }
-        (!advanced.is_empty()).then(|| group(Some("Avancé"), advanced, cx))
+        (!advanced.is_empty()).then(|| group(Some(tr("Avancé", "Advanced")), advanced, cx))
     }
 
     fn switch_row(

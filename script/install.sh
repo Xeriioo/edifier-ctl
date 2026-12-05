@@ -18,4 +18,4 @@ systemctl --user daemon-reload
 systemctl --user enable edifierd.service
 # Restart rather than start, so a reinstall picks up the new binary.
 systemctl --user restart edifierd.service
-echo "installé : edifierd (service), edifctl, edifier"
+echo "installed: edifierd (service), edifctl, edifier"

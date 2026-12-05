@@ -11,6 +11,9 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::i18n::tr;
+use crate::trf;
+
 use crate::change::Change;
 use crate::state::Snapshot;
 
@@ -46,13 +49,17 @@ pub fn socket_path() -> PathBuf {
 
 #[derive(Debug, Error)]
 pub enum ClientError {
-    #[error("edifierd injoignable sur {path} (service arrêté ? `systemctl --user start edifierd`)")]
+    #[error("{}", trf!(
+        "edifierd injoignable sur {} (service arrêté ? `systemctl --user start edifierd`)",
+        "edifierd unreachable at {} (service stopped? `systemctl --user start edifierd`)",
+        path.display()
+    ))]
     Connect { path: PathBuf, source: io::Error },
-    #[error("connexion à edifierd")]
+    #[error("{}", tr("connexion à edifierd", "connection to edifierd"))]
     Io(#[from] io::Error),
-    #[error("edifierd a fermé la connexion")]
+    #[error("{}", tr("edifierd a fermé la connexion", "edifierd closed the connection"))]
     Closed,
-    #[error("message illisible d'edifierd")]
+    #[error("{}", tr("message illisible d'edifierd", "unreadable message from edifierd"))]
     Protocol(#[from] serde_json::Error),
     #[error("{0}")]
     Rejected(String),

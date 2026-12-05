@@ -5,6 +5,9 @@ use edifier_proto::model::{EqGain, Input, Mac, MasterSide, Playback, PowerOnVolu
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::i18n::tr;
+use crate::trf;
+
 use crate::state::Speaker;
 
 /// One thing a client asks the speaker to do.
@@ -41,13 +44,20 @@ pub enum Change {
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum PlanError {
-    #[error("{0} encore inconnu : l'enceinte ne l'a pas encore indiqué")]
+    /// A relative change on a setting the speaker has not reported yet.
+    #[error("{}", trf!("{0} encore inconnu : l'enceinte ne l'a pas encore indiqué", "{0} not known yet: the speaker has not reported it", .0))]
     Unknown(&'static str),
-    #[error("l'enceinte ne gère pas : {0}")]
+    #[error("{}", trf!("l'enceinte ne gère pas : {0}", "the speaker does not support: {0}", .0))]
     Unsupported(&'static str),
-    #[error("la bande d'égaliseur {0} n'existe pas (le M90 en a 9)")]
+    #[error("{}", trf!("la bande d'égaliseur {0} n'existe pas (le M90 en a 9)", "EQ band {0} does not exist (the M90 has 9)", .0))]
     NoSuchBand(usize),
-    #[error("l'arrêt programmé doit être entre 1 et 1440 minutes")]
+    #[error(
+        "{}",
+        tr(
+            "l'arrêt programmé doit être entre 1 et 1440 minutes",
+            "the timed power-off must be between 1 and 1440 minutes"
+        )
+    )]
     BadAutoOff,
 }
 
@@ -62,7 +72,7 @@ impl Change {
         Ok(match self {
             Self::Volume(v) => vec![Command::SetVolume(*v)],
             Self::VolumeBy(step) => {
-                let current = now.volume.ok_or(PlanError::Unknown("volume"))?;
+                let current = now.volume.ok_or(PlanError::Unknown(tr("volume", "volume")))?;
                 vec![Command::SetVolume(Volume::saturating(i32::from(current.get()) + i32::from(*step)))]
             }
             Self::Input(i) => vec![Command::SetInput(*i)],
@@ -114,23 +124,26 @@ impl Change {
     fn check_supported(&self, now: &Speaker) -> Result<(), PlanError> {
         let Some(caps) = &now.capabilities else { return Ok(()) };
         let (supported, what) = match self {
-            Self::Volume(_) | Self::VolumeBy(_) => (caps.volume(), "réglage du volume"),
-            Self::Input(_) => (caps.input_source(), "choix de l'entrée"),
-            Self::Preset(_) | Self::EqBand { .. } | Self::EqBands(_) => (caps.eq_profile().is_some(), "égaliseur"),
-            Self::SubOut(_) => (caps.sub_out(), "sortie caisson"),
-            Self::Multipoint(_) => (caps.multipoint(), "multipoint"),
-            Self::PowerSave(_) => (caps.power_saving(), "économie d'énergie"),
-            // The M90 leaves both prompt-tone bits clear in D8 yet answers and obeys 86/87.
-            Self::PromptTone(_) => {
-                (caps.prompt_tone_switch() || caps.prompt_tone_settings() || now.prompt_tone.is_some(), "bips")
+            Self::Volume(_) | Self::VolumeBy(_) => (caps.volume(), tr("réglage du volume", "volume control")),
+            Self::Input(_) => (caps.input_source(), tr("choix de l'entrée", "input selection")),
+            Self::Preset(_) | Self::EqBand { .. } | Self::EqBands(_) => {
+                (caps.eq_profile().is_some(), tr("égaliseur", "equaliser"))
             }
-            Self::PowerOnVolume(_) => (caps.power_on_volume_memory(), "volume à l'allumage"),
-            Self::Channel(_) => (caps.channel_setting(), "réglage des canaux"),
-            Self::AutoOff(_) => (caps.timed_power_off(), "arrêt programmé"),
-            Self::Name(_) => (caps.name_max_len().is_some(), "renommage"),
-            Self::PowerOff => (caps.power_off(), "extinction"),
+            Self::SubOut(_) => (caps.sub_out(), tr("sortie caisson", "Sub Out")),
+            Self::Multipoint(_) => (caps.multipoint(), "multipoint"),
+            Self::PowerSave(_) => (caps.power_saving(), tr("économie d'énergie", "power saving")),
+            // The M90 leaves both prompt-tone bits clear in D8 yet answers and obeys 86/87.
+            Self::PromptTone(_) => (
+                caps.prompt_tone_switch() || caps.prompt_tone_settings() || now.prompt_tone.is_some(),
+                tr("bips", "prompt tones"),
+            ),
+            Self::PowerOnVolume(_) => (caps.power_on_volume_memory(), tr("volume à l'allumage", "power-on volume")),
+            Self::Channel(_) => (caps.channel_setting(), tr("réglage des canaux", "channel setting")),
+            Self::AutoOff(_) => (caps.timed_power_off(), tr("arrêt programmé", "timed power-off")),
+            Self::Name(_) => (caps.name_max_len().is_some(), tr("renommage", "renaming")),
+            Self::PowerOff => (caps.power_off(), tr("extinction", "power-off")),
             Self::ConnectPaired(_) | Self::DisconnectPaired(_) | Self::ForgetPaired(_) => {
-                (caps.pairing_record(), "appareils mémorisés")
+                (caps.pairing_record(), tr("appareils mémorisés", "paired devices"))
             }
             Self::Playback(_) => (true, ""),
         };
@@ -185,7 +198,10 @@ mod tests {
     #[test]
     fn capabilities_gate_changes() {
         let now = Speaker { capabilities: Some(Capabilities::from_payload(&[0; 29])), ..Speaker::default() };
-        assert_eq!(Change::SubOut(SubOut::High).plan(&now), Err(PlanError::Unsupported("sortie caisson")));
+        assert_eq!(
+            Change::SubOut(SubOut::High).plan(&now),
+            Err(PlanError::Unsupported(tr("sortie caisson", "Sub Out")))
+        );
         assert!(Change::Playback(Playback::Play).plan(&now).is_ok());
     }
 

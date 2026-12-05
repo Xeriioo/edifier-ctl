@@ -387,6 +387,33 @@ pub struct PairingRecord {
     pub devices: Vec<PairedDevice>,
 }
 
+/// Status in the reply to a connect or disconnect request (`EC AE` / `EC AF`). The meanings
+/// come from the ConneX app's pairing screen; `Pending` is followed by a second reply.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PairedStatus {
+    Failed,
+    Done,
+    Pending,
+    /// The HD audio codec must be turned off first.
+    HdCodecActive,
+    /// Another device is connected and multipoint is off.
+    MultipointOff,
+    Other(u8),
+}
+
+impl PairedStatus {
+    pub const fn from_byte(b: u8) -> Self {
+        match b {
+            0 => Self::Failed,
+            1 => Self::Done,
+            2 => Self::Pending,
+            3 => Self::HdCodecActive,
+            4 => Self::MultipointOff,
+            other => Self::Other(other),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -2,7 +2,9 @@
 
 use std::time::Duration;
 
+use edifier_core::i18n::tr;
 use edifier_core::proto::model::{Decoding, Preset};
+use edifier_core::trf;
 use edifier_core::{Link, text};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::alert::Alert;
@@ -25,7 +27,8 @@ impl SpeakerWindow {
             Tone::Neutral => theme.muted_foreground,
         };
         let s = &self.snapshot.speaker;
-        let name: SharedString = s.name.clone().unwrap_or_else(|| "Enceinte Edifier".into()).into();
+        let name: SharedString =
+            s.name.clone().unwrap_or_else(|| tr("Enceinte Edifier", "Edifier speaker").into()).into();
         let detail: SharedString = if self.connected() {
             let mut parts = vec![s.input.map_or("?", text::input), s.preset.map_or("?", Preset::label)];
             if s.decoding.is_some_and(Decoding::is_hi_res) {
@@ -33,7 +36,7 @@ impl SpeakerWindow {
             }
             parts.join(" · ").into()
         } else {
-            "Hors ligne".into()
+            tr("Hors ligne", "Offline").into()
         };
 
         let dot = div().size_2().rounded_full().bg(dot_color);
@@ -94,23 +97,35 @@ impl SpeakerWindow {
         let (key, title, body): (&str, &str, String) = match (&self.daemon, self.snapshot.link) {
             (Daemon::Offline(reason), _) => (
                 "offline",
-                "Le service edifierd ne répond pas",
-                format!("Démarrez-le avec « systemctl --user start edifierd ». ({reason})"),
+                tr("Le service edifierd ne répond pas", "The edifierd service is not responding"),
+                trf!(
+                    "Démarrez-le avec « systemctl --user start edifierd ». ({reason})",
+                    "Start it with `systemctl --user start edifierd`. ({reason})"
+                ),
             ),
             (Daemon::Online, Link::Searching) => (
                 "searching",
-                "Enceinte introuvable",
-                "En veille, son Bluetooth est coupé. Réveillez-la à la télécommande : la connexion se fera seule."
-                    .into(),
+                tr("Enceinte introuvable", "Speaker not found"),
+                tr(
+                    "En veille, son Bluetooth est coupé. Réveillez-la à la télécommande : la connexion se fera seule.",
+                    "In standby its Bluetooth is off. Wake it with the remote: it will reconnect by itself.",
+                )
+                .into(),
             ),
             (Daemon::Online, Link::AdapterOff) => (
                 "adapter-off",
-                "Bluetooth du PC désactivé",
-                "Activez-le, par exemple avec « rfkill unblock bluetooth ».".into(),
+                tr("Bluetooth du PC désactivé", "Bluetooth is off on this PC"),
+                tr(
+                    "Activez-le, par exemple avec « rfkill unblock bluetooth ».",
+                    "Turn it on, e.g. with `rfkill unblock bluetooth`.",
+                )
+                .into(),
             ),
-            (Daemon::Online, Link::NoAdapter) => {
-                ("no-adapter", "Aucun adaptateur Bluetooth", "BlueZ ne voit aucun adaptateur sur ce PC.".into())
-            }
+            (Daemon::Online, Link::NoAdapter) => (
+                "no-adapter",
+                tr("Aucun adaptateur Bluetooth", "No Bluetooth adapter"),
+                tr("BlueZ ne voit aucun adaptateur sur ce PC.", "BlueZ sees no adapter on this PC.").into(),
+            ),
             _ => return None,
         };
         let alert = div().px_5().pt_4().child(Alert::warning(key, body).title(title));

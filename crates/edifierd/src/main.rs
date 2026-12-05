@@ -28,6 +28,7 @@ async fn main() -> Result<()> {
 
     let path = socket_path();
     let listener = server::bind(&path).await?;
+    let ours = socket_inode(&path);
     info!(socket = %path.display(), "listening");
 
     let (state, state_rx) = watch::channel(Snapshot::default());
@@ -41,11 +42,20 @@ async fn main() -> Result<()> {
         _ = tokio::signal::ctrl_c() => info!("interrupted"),
         _ = term.recv() => info!("terminated"),
     }
+    // A daemon started while this one shuts down may already own a new socket at this path:
+    // only remove the file this process created.
+    if ours.is_some() && socket_inode(&path) == ours {
+        let _ = std::fs::remove_file(&path);
+    }
     // Dropping the link task does not close BlueZ's connection, so release it explicitly
     // to let the phone app connect.
     disconnect_speaker().await;
-    let _ = std::fs::remove_file(&path);
     Ok(())
+}
+
+fn socket_inode(path: &std::path::Path) -> Option<u64> {
+    use std::os::unix::fs::MetadataExt as _;
+    std::fs::metadata(path).ok().map(|m| m.ino())
 }
 
 async fn disconnect_speaker() {

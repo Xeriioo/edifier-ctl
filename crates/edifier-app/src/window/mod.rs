@@ -1,13 +1,14 @@
 //! The window. Reading order follows frequency of use:
 //! 1. identity and link state (header);
 //! 2. volume, the primary task, with the source right under it;
-//! 3. two tabs: "Son" (preset, EQ, Sub Out) and "Appareil" (power, connection, advanced).
+//! 3. two tabs: tr("Son", "Sound") (preset, EQ, Sub Out) and tr("Appareil", "Device") (power, connection, advanced).
 //!
 //! Every control mirrors the daemon's snapshot. A change is sent to the daemon and the control
 //! settles on what the speaker reports back; sliders keep the user's position while dragged.
 
 use std::time::{Duration, Instant};
 
+use edifier_core::i18n::tr;
 use edifier_core::ipc::Request;
 use edifier_core::proto::caps::Capabilities;
 use edifier_core::proto::model::{EqGain, Volume};
@@ -152,7 +153,10 @@ impl SpeakerWindow {
                 self.snapshot = snapshot;
             }
             Event::Done { error: Some(error) } => {
-                window.push_notification(Notification::error(error).title("Réglage non appliqué"), cx);
+                window.push_notification(
+                    Notification::error(error).title(tr("Réglage non appliqué", "Setting not applied")),
+                    cx,
+                );
             }
             Event::Done { error: None } => {}
             Event::Offline(reason) => {
@@ -185,7 +189,13 @@ impl SpeakerWindow {
         let id = self.next_id;
         self.next_id += 1;
         if !self.bridge.send(&Request::Apply { id, change }) {
-            window.push_notification(Notification::error("Le service edifierd ne répond pas."), cx);
+            window.push_notification(
+                Notification::error(tr(
+                    "Le service edifierd ne répond pas.",
+                    "The edifierd service is not responding.",
+                )),
+                cx,
+            );
         }
     }
 
@@ -209,7 +219,7 @@ impl SpeakerWindow {
                     DialogButtonProps::default()
                         .ok_text(action)
                         .ok_variant(ButtonVariant::Danger)
-                        .cancel_text("Annuler")
+                        .cancel_text(tr("Annuler", "Cancel"))
                         .show_cancel(true),
                 )
                 .on_ok(move |_, window, cx| {
@@ -230,13 +240,13 @@ impl SpeakerWindow {
 
     fn status(&self) -> (&'static str, Tone, bool) {
         match (&self.daemon, self.snapshot.link) {
-            (Daemon::Starting, _) => ("Démarrage", Tone::Neutral, true),
-            (Daemon::Offline(_), _) => ("Service arrêté", Tone::Danger, false),
-            (Daemon::Online, Link::Connected) => ("Connectée", Tone::Success, false),
-            (Daemon::Online, Link::Connecting) => ("Connexion", Tone::Warning, true),
-            (Daemon::Online, Link::Searching) => ("Recherche", Tone::Warning, true),
-            (Daemon::Online, Link::AdapterOff) => ("Bluetooth coupé", Tone::Danger, false),
-            (Daemon::Online, Link::NoAdapter) => ("Sans Bluetooth", Tone::Danger, false),
+            (Daemon::Starting, _) => (tr("Démarrage", "Starting"), Tone::Neutral, true),
+            (Daemon::Offline(_), _) => (tr("Service arrêté", "Service stopped"), Tone::Danger, false),
+            (Daemon::Online, Link::Connected) => (tr("Connectée", "Connected"), Tone::Success, false),
+            (Daemon::Online, Link::Connecting) => (tr("Connexion", "Connecting"), Tone::Warning, true),
+            (Daemon::Online, Link::Searching) => (tr("Recherche", "Searching"), Tone::Warning, true),
+            (Daemon::Online, Link::AdapterOff) => (tr("Bluetooth coupé", "Bluetooth off"), Tone::Danger, false),
+            (Daemon::Online, Link::NoAdapter) => (tr("Sans Bluetooth", "No Bluetooth"), Tone::Danger, false),
         }
     }
 
@@ -260,8 +270,8 @@ impl Render for SpeakerWindow {
         let tabs = TabBar::new("pages")
             .underline()
             .selected_index(usize::from(page == Page::Device))
-            .child(Tab::new().label("Son"))
-            .child(Tab::new().label("Appareil"))
+            .child(Tab::new().label(tr("Son", "Sound")))
+            .child(Tab::new().label(tr("Appareil", "Device")))
             .on_click(cx.listener(|this, index: &usize, _, cx| {
                 this.page = if *index == 1 { Page::Device } else { Page::Sound };
                 cx.notify();

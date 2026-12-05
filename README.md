@@ -9,7 +9,7 @@ Control an **Edifier M90** from Linux over Bluetooth LE, without the ConneX phon
 - tray icon (StatusNotifierItem): click to open, scroll for volume
 - `edifctl` command line, for scripts and key bindings
 
-The interface is in French.
+The interface is in English, or French when the system language is French.
 
 ## How it works
 

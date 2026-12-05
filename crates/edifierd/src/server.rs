@@ -4,6 +4,7 @@ use std::path::Path;
 
 use anyhow::{Context as _, Result, bail};
 use edifier_core::Snapshot;
+use edifier_core::i18n::tr;
 use edifier_core::ipc::{Message, Request};
 use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader};
 use tokio::net::{UnixListener, UnixStream};
@@ -95,7 +96,9 @@ async fn forward(mut state: watch::Receiver<Snapshot>, out: mpsc::Sender<Message
 async fn submit(id: u64, change: Option<edifier_core::Change>, jobs: &mpsc::Sender<Job>, out: &mpsc::Sender<Message>) {
     let (done, result) = oneshot::channel();
     if jobs.send(Job { change, done }).await.is_err() {
-        let _ = out.send(Message::Done { id, error: Some("edifierd s'arrête".into()) }).await;
+        let _ = out
+            .send(Message::Done { id, error: Some(tr("edifierd s'arrête", "edifierd is shutting down").into()) })
+            .await;
         return;
     }
     let out = out.clone();
@@ -103,7 +106,7 @@ async fn submit(id: u64, change: Option<edifier_core::Change>, jobs: &mpsc::Send
         let error = match result.await {
             Ok(Ok(())) => None,
             Ok(Err(e)) => Some(e),
-            Err(_) => Some("tâche abandonnée".into()),
+            Err(_) => Some(tr("tâche abandonnée", "task dropped").into()),
         };
         let _ = out.send(Message::Done { id, error }).await;
     });

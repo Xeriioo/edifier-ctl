@@ -6,8 +6,9 @@
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
+use edifier_core::i18n::tr;
 use edifier_core::proto::model::{Input, Preset};
-use edifier_core::{Change, Link, Snapshot, text};
+use edifier_core::{Change, Link, Snapshot, text, trf};
 use ksni::menu::{RadioGroup, RadioItem, StandardItem, SubMenu};
 use ksni::{Category, MenuItem, Orientation, ToolTip, Tray, TrayMethods as _};
 use tokio::sync::{mpsc, oneshot, watch};
@@ -87,7 +88,8 @@ impl Tray for SpeakerTray {
     }
 
     fn tool_tip(&self) -> ToolTip {
-        let name = self.snapshot.speaker.name.clone().unwrap_or_else(|| "Enceinte Edifier".into());
+        let name =
+            self.snapshot.speaker.name.clone().unwrap_or_else(|| tr("Enceinte Edifier", "Edifier speaker").into());
         ToolTip { title: name, description: self.summary(), ..ToolTip::default() }
     }
 
@@ -111,7 +113,7 @@ impl Tray for SpeakerTray {
             items.push(MenuItem::Separator);
             items.push(
                 SubMenu {
-                    label: format!("Entrée : {}", s.input.map_or("?", text::input)),
+                    label: trf!("Entrée : {}", "Input: {}", s.input.map_or("?", text::input)),
                     submenu: vec![
                         RadioGroup {
                             selected: s
@@ -136,7 +138,7 @@ impl Tray for SpeakerTray {
             );
             items.push(
                 SubMenu {
-                    label: format!("Préréglage : {}", s.preset.map_or("?", Preset::label)),
+                    label: trf!("Préréglage : {}", "Preset: {}", s.preset.map_or("?", Preset::label)),
                     submenu: vec![
                         RadioGroup {
                             selected: s
@@ -163,7 +165,7 @@ impl Tray for SpeakerTray {
         items.push(MenuItem::Separator);
         items.push(
             StandardItem {
-                label: "Ouvrir Edifier".into(),
+                label: tr("Ouvrir Edifier", "Open Edifier").into(),
                 icon_name: "audio-speakers".into(),
                 activate: Box::new(|_: &mut Self| open_window()),
                 ..StandardItem::default()
